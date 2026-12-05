@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>冬の自転車旅（名古屋→つくば・487km）安全ルート＆プランBマップ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    #map {
+      width: 100%;
+      height: 520px;
+      z-index: 1;
+    }
+    @media (min-width: 1024px) {
+      #map {
+        height: 640px;
+      }
+    }
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-slate-900 text-white px-4 py-3 shadow-sm">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight">冬の自転車旅（名古屋→つくば・計487km）ルート＆プランBマップ</h1>
+        <p class="text-xs text-slate-300">2027/1/2〜1/6・高校生6名・8:00発／16:00宿着（日没16:30厳守）</p>
+      </div>
+      <button id="btn-fit-all" type="button" class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold transition">
+        全ルート全体を表示
+      </button>
+    </div>
+  </header>
+
+  <nav class="bg-white border-b border-slate-200 px-4 py-2.5 overflow-x-auto">
+    <div id="day-tabs" class="max-w-7xl mx-auto flex items-center gap-2 whitespace-nowrap">
+      <button type="button" data-day="all" class="day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">全日程 (487km)</button>
+      <button type="button" data-day="1" class="day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Day1 名古屋→浜松 (113km)</button>
+      <button type="button" data-day="2" class="day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Day2 浜松→静岡 (107km)</button>
+      <button type="button" data-day="3" class="day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Day3 静岡→熱海 (82km)</button>
+      <button type="button" data-day="4" class="day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Day4 熱海→横浜 (80km)</button>
+      <button type="button" data-day="5" class="day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Day5 横浜→つくば (105km)</button>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="toggle-planA" checked class="rounded text-sky-600" />
+            <span class="inline-block w-4 h-1 bg-sky-600 rounded"></span>
+            <span class="font-medium text-slate-700">プランA（本ルート）</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="toggle-planB2" checked class="rounded text-amber-500" />
+            <span class="inline-block w-4 h-0 border-t-2 border-dashed border-amber-500"></span>
+            <span class="font-medium text-slate-700">プランB-2（迂回・安全）</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="toggle-stations" checked class="rounded text-rose-600" />
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+            <span class="font-medium text-slate-700">プランB-1 撤退駅</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="toggle-lodging" checked class="rounded text-violet-600" />
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-violet-600"></span>
+            <span class="font-medium text-slate-700">宿泊地・発着</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="toggle-alerts" checked class="rounded text-amber-600" />
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <span class="font-medium text-slate-700">注意・迂回箇所</span>
+          </label>
+        </div>
+        <div id="map"></div>
+      </div>
+    </section>
+
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+      <div id="info-panel" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 lg:max-h-[690px] lg:overflow-y-auto">
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const DAYS_DATA = {
+      1: {
+        title: "Day1（1/2）：名古屋 → 浜松",
+        distance: "113km",
+        lodging: "浜松・365BASE outdoor hostel（遠鉄 助信駅 徒歩4分）",
+        limits: [
+          "12:00 音羽蒲郡・御油（約55km）未通過 → 電車検討",
+          "13:30 JR豊橋駅（約70km）未通過 → 即電車移動",
+          "共通：風速10m/s以上・本降り・体調不良・メカトラで即中断"
+        ],
+        planA: "名古屋駅 → R1（知立・岡崎・音羽蒲郡・豊橋）→ 県道3号/旧R1・県道417号（潮見・浜名バイパス回避で新居・弁天島経由）→ 浜松・365BASE",
+        planB2: "強風時は海沿い（新居〜舞阪）を避け、豊橋から県道4号・R362（姫街道・浜名湖北岸）へ内陸迂回（約120〜125km・獲得標高+250m）。",
+        planB1: [
+          "豊橋駅 → JR東海道線(35分/680円) → 浜松/新浜松 → 遠鉄(7分/160円) → 助信",
+          "鷲津駅 → JR東海道線(22分/420円) → 浜松 → 助信（計約40分/580円）",
+          "弁天島駅 → JR東海道線(13分/240円) → 浜松 → 助信（計約30分/400円）"
+        ],
+        planC: "新幹線：浜松/豊橋 → 東京 → 秋葉原 → つくば（約3時間・約10,000円、3名×2号車予約）／ 在来線：約6時間・約6,000円",
+        routeA: [
+          [35.1708, 136.8817],
+          [34.9554, 137.1636],
+          [34.7628, 137.3817],
+          [34.6950, 137.5610],
+          [34.6902, 137.6029],
+          [34.7034, 137.7344],
+          [34.7256, 137.7405]
+        ],
+        routeB2: [
+          [34.7628, 137.3817],
+          [34.8050, 137.5450],
+          [34.7950, 137.6300],
+          [34.7256, 137.7405]
+        ]
+      },
+      2: {
+        title: "Day2（1/3）：浜松 → 静岡",
+        distance: "107km",
+        lodging: "静岡・HOTEL CAPSULE INN SHIZUOKA（JR静岡駅南口 徒歩3分）",
+        limits: [
+          "11:30 袋井・掛川（約45km）未通過 → 電車検討",
+          "13:30 島田・藤枝（約75〜85km）未通過 → 即電車",
+          "14:30 宇津ノ谷入口未到達 → 山越えせず藤枝/六合駅から電車"
+        ],
+        planA: "365BASE → 県道413/415号（磐田・袋井・掛川の各R1バイパス回避）→ 県道381号（島田・藤枝）→ 宇津ノ谷・明治トンネル → 静岡駅南口",
+        planB2: "大正トンネル（県道208号）は2027年2月まで通行止めのため必ず明治トンネルへ迂回。大崩海岸（県道416号）は非推奨のため、峠凍結時は藤枝・焼津から電車ワープ。",
+        planB1: [
+          "掛川駅 → JR東海道本線（約46分・860円・直通）→ 静岡駅",
+          "島田駅 → JR東海道本線（約27分・510円・直通）→ 静岡駅",
+          "藤枝駅 → JR東海道本線（約20分・330円・直通）→ 静岡駅"
+        ],
+        planC: "新幹線：静岡/掛川 → 東京 → 秋葉原 → つくば（静岡発約2時間20分・約7,900円）／ 在来線：約4.5時間・約4,950円",
+        routeA: [
+          [34.7256, 137.7405],
+          [34.7180, 137.8510],
+          [34.7693, 138.0149],
+          [34.8301, 138.1742],
+          [34.8494, 138.2524],
+          [34.9335, 138.3032],
+          [34.9716, 138.3886]
+        ],
+        routeB2: []
+      },
+      3: {
+        title: "Day3（1/4）：静岡 → 熱海",
+        distance: "82km",
+        lodging: "熱海・ゲストハウス惠（JR熱海駅 徒歩5分）",
+        limits: [
+          "11:30 富士駅周辺（約38km）未通過 → 電車検討",
+          "【厳守】14:00 三島駅（約60km）未通過 → 山越え即中止し電車移動",
+          "気温3℃以下・山間部凍結時は即電車"
+        ],
+        planA: "静岡駅 → 県道407号・県道396号（静清・富士由比バイパス回避、薩埵峠下を通行）→ 富士・沼津・三島 → 県道11号（熱函道路）→ 熱海",
+        planB2: "箱根峠（R1）は冬期凍結のため完全回避。薩埵峠上の遊歩道は自転車不可のため必ず下の県道396号へ。三島以東は少しの不安でもJRワープを最優先。",
+        planB1: [
+          "富士駅 → JR東海道本線（約42分・770円）→ 熱海駅",
+          "沼津駅 → JR東海道本線（約21分・420円・直通）→ 熱海駅",
+          "三島駅 → JR東海道本線（約14分・330円・直通）→ 熱海駅"
+        ],
+        planC: "新幹線：熱海/三島 → 東京 → 秋葉原 → つくば（熱海発約2時間・約5,700円）／ 在来線：約3時間・約3,300円",
+        routeA: [
+          [34.9716, 138.3886],
+          [35.0680, 138.5180],
+          [35.1613, 138.6763],
+          [35.1031, 138.8593],
+          [35.1263, 138.9112],
+          [35.1036, 139.0774]
+        ],
+        routeB2: [
+          [35.1263, 138.9112],
+          [35.0920, 138.9850],
+          [35.1036, 139.0774]
+        ]
+      },
+      4: {
+        title: "Day4（1/5）：熱海 → 横浜",
+        distance: "80km",
+        lodging: "横浜・ホステルゼン（JR石川町駅北口 徒歩5分）",
+        limits: [
+          "11:30 小田原駅（約25km）未通過 → 電車検討",
+          "13:30 平塚〜藤沢（約45〜55km）未通過 → 即電車",
+          "R135強風・渋滞幅寄せ時は即中断（15時台までに乗車）"
+        ],
+        planA: "熱海 → R135旧道（真鶴道路新道回避）→ 小田原 → R1（西湘バイパス回避・大磯・平塚・藤沢・戸塚）→ 関内・石川町（ホステルゼン）",
+        planB2: "湘南海岸（R134）の強風・飛砂・観光渋滞を避け、大磯以東も内陸側のR1（旧東海道）を一貫して走行（約80〜85km）。",
+        planB1: [
+          "小田原駅 → JR東海道線→大船/横浜→根岸線（約1時間10分・1,040円）→ 石川町",
+          "平塚駅 → JR東海道線→大船/横浜→根岸線（約45分・700円）→ 石川町",
+          "藤沢駅 → JR東海道線→大船→根岸線（約30分・420円）→ 石川町"
+        ],
+        planC: "新幹線：小田原 → 東京 → 秋葉原 → つくば（約1時間45分・約5,200円）／ 在来線：横浜発 約1時間30分・約2,000円",
+        routeA: [
+          [35.1036, 139.0774],
+          [35.1580, 139.1380],
+          [35.2564, 139.1550],
+          [35.3273, 139.3378],
+          [35.3388, 139.4909],
+          [35.4000, 139.5340],
+          [35.4503, 139.6342]
+        ],
+        routeB2: []
+      },
+      5: {
+        title: "Day5（1/6）：横浜 → つくば",
+        distance: "105km",
+        lodging: "ゴール：つくば駅周辺",
+        limits: [
+          "11:30 川崎・多摩川（約20〜25km）未通過 → 電車検討",
+          "13:00 都心・秋葉原（約38km）未通過 → 即TX輪行",
+          "14:30 柏・守谷（約75〜80km）未通過 → 即電車（16:30前乗車）"
+        ],
+        planA: "横浜 → 第二京浜/R15（川崎）→ 皇居・日本橋・浅草 → R6・利根川/ふれあい道路（守谷）→ つくば駅",
+        planB2: "R15・R6の大型車回避のため多摩川CR・荒川CR・江戸川CRを繋ぎ、守谷からTX沿線側道でつくばへ（約105〜115km・平坦。強風時は市街地へ）。",
+        planB1: [
+          "川崎駅 → JR京浜東北線 → 秋葉原 → TX快速（約1時間20分・約1,600円）→ つくば",
+          "秋葉原駅 → TX快速/区間快速（45〜53分・1,280円）→ つくば",
+          "守谷駅 → TX（約15分・530円）→ つくば ／ 柏駅 → 常磐線（約25分・510円）"
+        ],
+        planC: "プランB-1と共通（秋葉原→TX または 上野→JR常磐線）",
+        routeA: [
+          [35.4503, 139.6342],
+          [35.5356, 139.7078],
+          [35.6779, 139.7708],
+          [35.6983, 139.7731],
+          [35.8590, 139.9739],
+          [35.9502, 139.9919],
+          [36.0828, 140.1114]
+        ],
+        routeB2: [
+          [35.5356, 139.7078],
+          [35.6500, 139.8450],
+          [35.7850, 139.8850],
+          [35.9502, 139.9919],
+          [36.0828, 140.1114]
+        ]
+      }
+    };
+
+    const LODGINGS = [
+      { day: 1, name: "スタート：名古屋駅", lat: 35.1708, lng: 136.8817, desc: "Day1 8:00出発地点" },
+      { day: 1, name: "Day1宿：365BASE（浜松）", lat: 34.7256, lng: 137.7405, desc: "遠鉄 助信駅 徒歩4分（16:00着目標）" },
+      { day: 2, name: "Day2宿：HOTEL CAPSULE INN SHIZUOKA", lat: 34.9716, lng: 138.3886, desc: "JR静岡駅 南口 徒歩3分" },
+      { day: 3, name: "Day3宿：ゲストハウス惠（熱海）", lat: 35.1036, lng: 139.0774, desc: "JR熱海駅 徒歩5分" },
+      { day: 4, name: "Day4宿：ホステルゼン（横浜）", lat: 35.4503, lng: 139.6342, desc: "JR石川町駅 北口 徒歩5分" },
+      { day: 5, name: "ゴール：つくば駅", lat: 36.0828, lng: 140.1114, desc: "Day5 最終ゴール（16:00着目標）" }
+    ];
+
+    const STATIONS = [
+      { day: 1, name: "豊橋駅（撤退リミット 13:30）", lat: 34.7628, lng: 137.3817, info: "浜松までJR35分/680円＋遠鉄7分/160円。新幹線で東京直帰可。" },
+      { day: 1, name: "鷲津駅（撤退候補）", lat: 34.7169, lng: 137.5458, info: "浜松までJR22分/420円＋遠鉄160円。" },
+      { day: 1, name: "弁天島駅（撤退候補）", lat: 34.6902, lng: 137.6029, info: "浜松までJR13分/240円＋遠鉄160円。" },
+      { day: 2, name: "掛川駅（撤退目安 11:30）", lat: 34.7693, lng: 138.0149, info: "静岡までJR46分/860円。新幹線停車駅。" },
+      { day: 2, name: "島田駅（撤退リミット 13:30）", lat: 34.8301, lng: 138.1742, info: "静岡までJR27分/510円。" },
+      { day: 2, name: "藤枝駅（撤退リミット 13:30〜14:30）", lat: 34.8494, lng: 138.2524, info: "静岡までJR20分/330円。宇津ノ谷越え不可時はここから。" },
+      { day: 3, name: "富士駅（撤退目安 11:30）", lat: 35.1613, lng: 138.6763, info: "熱海までJR42分/770円。" },
+      { day: 3, name: "沼津駅（撤退候補）", lat: 35.1031, lng: 138.8593, info: "熱海までJR21分/420円（直通）。" },
+      { day: 3, name: "三島駅（厳守リミット 14:00）", lat: 35.1263, lng: 138.9112, info: "14:00未通過なら山越え中止しJR14分/330円で熱海へ。" },
+      { day: 4, name: "小田原駅（撤退目安 11:30）", lat: 35.2564, lng: 139.1550, info: "石川町までJR約70分/1,040円。新幹線でつくば直帰可。" },
+      { day: 4, name: "平塚駅（撤退リミット 13:30）", lat: 35.3273, lng: 139.3378, info: "石川町までJR約45分/700円。" },
+      { day: 4, name: "藤沢駅（撤退リミット 13:30）", lat: 35.3388, lng: 139.4909, info: "石川町までJR約30分/420円。" },
+      { day: 5, name: "川崎駅（撤退目安 11:30）", lat: 35.5356, lng: 139.7078, info: "秋葉原乗換TXでつくば約80分/約1,600円。" },
+      { day: 5, name: "秋葉原駅（撤退リミット 13:00）", lat: 35.6983, lng: 139.7731, info: "TX快速でつくば45〜53分/1,280円。" },
+      { day: 5, name: "守谷駅（撤退リミット 14:30）", lat: 35.9502, lng: 139.9919, info: "TXでつくば約15分/530円。" }
+    ];
+
+    const ALERTS = [
+      { day: 1, name: "潮見・浜名バイパス通行禁止", lat: 34.6860, lng: 137.5300, desc: "R1バイパスは自転車通行不可。旧道・県道417号または浜名湖北岸へ。" },
+      { day: 2, name: "宇津ノ谷・明治トンネル迂回必須", lat: 34.9335, lng: 138.3032, desc: "大正トンネルは2027年2月まで工事通行止め。明治トンネル（ライト点灯・押し歩き）を通行。" },
+      { day: 3, name: "薩埵峠下 県道396号", lat: 35.0680, lng: 138.5180, desc: "富士由比バイパス不可・峠上遊歩道も自転車不可。必ず海側の県道396号へ。" },
+      { day: 4, name: "真鶴道路（新道）・西湘バイパス不可", lat: 35.1580, lng: 139.1380, desc: "自転車通行禁止。R135旧道およびR1を通行。" }
+    ];
+
+    const map = L.map('map').setView([35.35, 138.5], 8);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+      maxZoom: 18
+    }).addTo(map);
+
+    const layerPlanA = L.layerGroup().addTo(map);
+    const layerPlanB2 = L.layerGroup().addTo(map);
+    const layerStations = L.layerGroup().addTo(map);
+    const layerLodging = L.layerGroup().addTo(map);
+    const layerAlerts = L.layerGroup().addTo(map);
+
+    function makeIcon(color, text) {
+      return L.divIcon({
+        className: '',
+        html: '<div class="custom-pin" style="background:' + color + ';width:24px;height:24px;">' + text + '</div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        popupAnchor: [0, -12]
+      });
+    }
+
+    let currentDay = 'all';
+
+    function renderMapLayers(dayFilter) {
+      layerPlanA.clearLayers();
+      layerPlanB2.clearLayers();
+      layerStations.clearLayers();
+      layerLodging.clearLayers();
+      layerAlerts.clearLayers();
+
+      const boundsPoints = [];
+
+      Object.keys(DAYS_DATA).forEach(function (dKey) {
+        const dNum = Number(dKey);
+        if (dayFilter !== 'all' && Number(dayFilter) !== dNum) return;
+        const d = DAYS_DATA[dKey];
+
+        if (d.routeA && d.routeA.length) {
+          L.polyline(d.routeA, { color: '#0284c7', weight: 5, opacity: 0.88 })
+            .bindPopup('<strong>' + d.title + '（プランA）</strong><br/>' + d.planA)
+            .addTo(layerPlanA);
+          d.routeA.forEach(function (pt) { boundsPoints.push(pt); });
+        }
+
+        if (d.routeB2 && d.routeB2.length) {
+          L.polyline(d.routeB2, { color: '#f59e0b', weight: 4, dashArray: '8, 6', opacity: 0.9 })
+            .bindPopup('<strong>' + d.title + '（プランB-2 迂回）</strong><br/>' + d.planB2)
+            .addTo(layerPlanB2);
+        }
+      });
+
+      STATIONS.forEach(function (st) {
+        if (dayFilter !== 'all' && Number(dayFilter) !== st.day) return;
+        L.marker([st.lat, st.lng], { icon: makeIcon('#e11d48', '駅') })
+          .bindPopup('<strong>' + st.name + '</strong><br/>' + st.info)
+          .addTo(layerStations);
+      });
+
+      LODGINGS.forEach(function (ld) {
+        if (dayFilter !== 'all' && Number(dayFilter) !== ld.day && !(dayFilter === '1' && ld.day === 1)) return;
+        L.marker([ld.lat, ld.lng], { icon: makeIcon('#7c3aed', '宿') })
+          .bindPopup('<strong>' + ld.name + '</strong><br/>' + ld.desc)
+          .addTo(layerLodging);
+      });
+
+      ALERTS.forEach(function (al) {
+        if (dayFilter !== 'all' && Number(dayFilter) !== al.day) return;
+        L.marker([al.lat, al.lng], { icon: makeIcon('#d97706', '!') })
+          .bindPopup('<strong>' + al.name + '</strong><br/>' + al.desc)
+          .addTo(layerAlerts);
+      });
+
+      if (boundsPoints.length > 0) {
+        map.fitBounds(L.latLngBounds(boundsPoints), { padding: [32, 32] });
+      }
+    }
+
+    function renderInfoPanel(dayFilter) {
+      const panel = document.getElementById('info-panel');
+      if (dayFilter === 'all') {
+        let html = '<h2 class="text-sm font-bold text-slate-900 mb-2">全5日間 行程概要（計487km）</h2>';
+        html += '<p class="text-xs text-slate-600 mb-3">各日のタブを押すと、その日のルートにズームし、撤退リミットやプランB-1/B-2/Cの詳細を確認できます。地図上のピンをクリックすると運賃・所要時間が表示されます。</p>';
+        html += '<div class="space-y-2.5">';
+        Object.keys(DAYS_DATA).forEach(function (k) {
+          const d = DAYS_DATA[k];
+          html += '<div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">';
+          html += '<div class="flex items-center justify-between mb-1"><span class="text-xs font-bold text-slate-900">' + d.title + '</span><span class="text-xs font-semibold text-sky-700">' + d.distance + '</span></div>';
+          html += '<p class="text-[11px] text-slate-600">' + d.lodging + '</p>';
+          html += '</div>';
+        });
+        html += '</div>';
+        html += '<div class="mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">';
+        html += '<strong>全日程共通ルール：</strong>8:00発／16:00宿着（日没16:30）。風速10m/s以上・降雨・体調不良・修復不可メカトラ時は即中断。バイパス（R1/R23・真鶴新道・西湘）走行禁止。';
+        html += '</div>';
+        panel.innerHTML = html;
+        return;
+      }
+
+      const d = DAYS_DATA[dayFilter];
+      let html = '<div class="flex items-center justify-between mb-2">';
+      html += '<h2 class="text-sm font-bold text-slate-900">' + d.title + '</h2>';
+      html += '<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-bold">' + d.distance + '</span>';
+      html += '</div>';
+      html += '<p class="text-xs text-violet-700 font-medium mb-3">' + d.lodging + '</p>';
+
+      html += '<div class="space-y-3 text-xs">';
+      html += '<div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200">';
+      html += '<h3 class="font-bold text-rose-900 mb-1">1. 撤退・切り替え判断基準</h3><ul class="list-disc pl-4 space-y-0.5 text-rose-800">';
+      d.limits.forEach(function (item) { html += '<li>' + item + '</li>'; });
+      html += '</ul></div>';
+
+      html += '<div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200">';
+      html += '<h3 class="font-bold text-sky-900 mb-1">プランA（通常ルート）</h3><p class="text-sky-800 leading-relaxed">' + d.planA + '</p></div>';
+
+      html += '<div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">';
+      html += '<h3 class="font-bold text-slate-900 mb-1">2. プランB-1（宿への電車ワープ）</h3><ul class="list-disc pl-4 space-y-1 text-slate-700">';
+      d.planB1.forEach(function (item) { html += '<li>' + item + '</li>'; });
+      html += '</ul></div>';
+
+      html += '<div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200">';
+      html += '<h3 class="font-bold text-amber-900 mb-1">3. プランB-2（迂回・安全優先ルート）</h3><p class="text-amber-800 leading-relaxed">' + d.planB2 + '</p></div>';
+
+      html += '<div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">';
+      html += '<h3 class="font-bold text-emerald-900 mb-1">4. プランC（つくば帰宅ルート）</h3><p class="text-emerald-800 leading-relaxed">' + d.planC + '</p></div>';
+      html += '</div>';
+      panel.innerHTML = html;
+    }
+
+    function setActiveDay(dayFilter) {
+      currentDay = dayFilter;
+      document.querySelectorAll('.day-tab').forEach(function (btn) {
+        const active = btn.getAttribute('data-day') === dayFilter;
+        btn.className = active
+          ? 'day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition'
+          : 'day-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      });
+      renderMapLayers(dayFilter);
+      renderInfoPanel(dayFilter);
+    }
+
+    document.getElementById('day-tabs').addEventListener('click', function (e) {
+      const btn = e.target.closest('.day-tab');
+      if (!btn) return;
+      setActiveDay(btn.getAttribute('data-day'));
+    });
+
+    document.getElementById('btn-fit-all').addEventListener('click', function () {
+      setActiveDay('all');
+    });
+
+    function bindLayerToggle(id, layer) {
+      document.getElementById(id).addEventListener('change', function (e) {
+        if (e.target.checked) {
+          map.addLayer(layer);
+        } else {
+          map.removeLayer(layer);
+        }
+      });
+    }
+
+    bindLayerToggle('toggle-planA', layerPlanA);
+    bindLayerToggle('toggle-planB2', layerPlanB2);
+    bindLayerToggle('toggle-stations', layerStations);
+    bindLayerToggle('toggle-lodging', layerLodging);
+    bindLayerToggle('toggle-alerts', layerAlerts);
+
+    setActiveDay('all');
+  </script>
+</body>
+</html>
